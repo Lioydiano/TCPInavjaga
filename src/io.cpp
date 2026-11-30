@@ -23,9 +23,27 @@ bool MoveEvent::operator<(const MoveEvent& moveEvent) const {
 bool writeAll(int sockfd, const void* buffer, size_t size) {
     size_t total = 0;
     const char* buffer_ = (const char*)buffer;
+#if !defined(MSG_NOSIGNAL) && defined(SO_NOSIGPIPE)
+    // macOS provides a per-socket option instead of MSG_NOSIGNAL.
+    int noSigpipe = 1;
+    if (setsockopt(sockfd, SOL_SOCKET, SO_NOSIGPIPE, &noSigpipe, sizeof(noSigpipe)) < 0) {
+        std::unique_lock lock(stderrMutex);
+        std::cerr << "Setting SO_NOSIGPIPE on " << sockfd << " failed with " << errno << std::endl;
+        return false;
+    }
+#elif !defined(MSG_NOSIGNAL)
+#error "Socket writes require MSG_NOSIGNAL or SO_NOSIGPIPE; at least the former is POSIX.1-2008"
+#endif
     while (total < size) {
-        int written = write(sockfd, buffer_ + total, size - total);
+        // A peer may disappear between polling and writing...
+#ifdef MSG_NOSIGNAL
+        // ...so using MSG_NOSIGNAL where possible
+        ssize_t written = send(sockfd, buffer_ + total, size - total, MSG_NOSIGNAL);
+#else
+        ssize_t written = send(sockfd, buffer_ + total, size - total, 0);
+#endif
         if (written < 0) {
+            if (errno == EINTR) continue;
             {
                 std::unique_lock lock(stderrMutex);
                 std::cerr << "Writing " << size << " bytes to "
