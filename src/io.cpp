@@ -23,9 +23,27 @@ bool MoveEvent::operator<(const MoveEvent& moveEvent) const {
 bool writeAll(int sockfd, const void* buffer, size_t size) {
     size_t total = 0;
     const char* buffer_ = (const char*)buffer;
+#if !defined(MSG_NOSIGNAL) && defined(SO_NOSIGPIPE)
+    // macOS provides a per-socket option instead of MSG_NOSIGNAL.
+    int noSigpipe = 1;
+    if (setsockopt(sockfd, SOL_SOCKET, SO_NOSIGPIPE, &noSigpipe, sizeof(noSigpipe)) < 0) {
+        std::unique_lock lock(stderrMutex);
+        std::cerr << "Setting SO_NOSIGPIPE on " << sockfd << " failed with " << errno << std::endl;
+        return false;
+    }
+#elif !defined(MSG_NOSIGNAL)
+#error "Socket writes require MSG_NOSIGNAL or SO_NOSIGPIPE; at least the former is POSIX.1-2008"
+#endif
     while (total < size) {
-        int written = write(sockfd, buffer_ + total, size - total);
+        // A peer may disappear between polling and writing...
+#ifdef MSG_NOSIGNAL
+        // ...so using MSG_NOSIGNAL where possible
+        ssize_t written = send(sockfd, buffer_ + total, size - total, MSG_NOSIGNAL);
+#else
+        ssize_t written = send(sockfd, buffer_ + total, size - total, 0);
+#endif
         if (written < 0) {
+            if (errno == EINTR) continue;
             {
                 std::unique_lock lock(stderrMutex);
                 std::cerr << "Writing " << size << " bytes to "
@@ -82,11 +100,11 @@ inline bool isSocketAlive(int descriptor) {
 }
 
 bool InavjagaGSPIO::isConnectionAlive() {
-    return isSocketAlive(this->socketfd);
+    return !disconnected.load() && isSocketAlive(this->socketfd);
 }
 
 bool ClientRemoteInavjagaIO::isChannelAlive() {
-    return this->neighbors[1]->isConnectionAlive();
+    return this->neighbors[1] && this->neighbors[1]->isConnectionAlive();
 }
 
 /** @brief Receives the random seed from the server
@@ -132,33 +150,49 @@ void InavjagaGSPIO::sendRandomSeed(uint32_t seed) {
     writeAll(this->socketfd, &converted, sizeof(uint32_t));
 }
 
+/** @brief Converts a buffer in the ID;MOVE format to a MoveEvent
+ * @throws std::runtime_error when the format is invalid
+ * @return A move event
+ */
+static MoveEvent bufferToMoveEvent(char *buffer) {
+    MoveEvent moveEvent = {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE};
+    if (sscanf(buffer, "%hu;%c", &moveEvent.playerId, &moveEvent.move) != 2)
+        throw std::runtime_error("Could not parse a MoveEvent");
+    return moveEvent;
+}
+
 /** @brief Waits for a message from the other end of the channel
  * @throws std::runtime_error when the recv call on the file descriptor fails
  * @return A move event representing the received move
  */
 MoveEvent InavjagaGSPIO::recvMove() {
-    static char buffer[4] = {0};
+    char buffer[5] = {0};
     /** Messages are in the form "ID;MOVE"
      * @note the ID has a variable length, that we can fix by padding
      * @warning for the moment we are capping it to 9 clients
      * @todo extend it to more users by padding
      * @note every move is made of one character
      */
-    // https://stackoverflow.com/questions/71744538/why-would-one-need-to-use-msg-waitall-flag-instead-of-0-flag-why-to-use-it
-    int rc = recv(this->socketfd, &buffer, 1+1+1+1, MSG_WAITALL);
-    MoveEvent moveEvent = {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE};
-    if (rc < 0) {
-        std::string errorBuffer = "Scanning a socket that was expected to be empty gave error code " + std::to_string(rc);
-        throw std::runtime_error(errorBuffer);
+    size_t received = 0;
+    const size_t messageSize = 4;
+    while (received < messageSize) {
+        ssize_t rc = recv(this->socketfd, buffer + received, messageSize - received, 0);
+        if (rc > 0) {
+            received += static_cast<size_t>(rc);
+        } else if (rc == 0) {
+            throw std::runtime_error("Connection closed while receiving a move");
+        } else if (errno != EINTR) {
+            throw std::runtime_error("Receiving a move failed: " + std::string(strerror(errno)));
+        }
     }
-    sscanf(buffer, "%hu;%c", &moveEvent.playerId, &moveEvent.move);
-    return moveEvent;
+    return bufferToMoveEvent(buffer);
 }
 
 /** @brief Sends a message to the other end of the channel
  * @param moveEvent The move event to transmit
  */
 void InavjagaGSPIO::sendMove(MoveEvent moveEvent) {
+    if (disconnected.load()) return;
     static char buffer[4] = {0};
     snprintf(buffer, 4, "%hu;%c", moveEvent.playerId, moveEvent.move);
     std::unique_lock lock(outputMutex);
@@ -185,8 +219,13 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
         }
         const size_t iosLen = ios.size();
         for (size_t i = 1; i < iosLen; i++) {
-            // pollFds[i].fd = ios[i] ? ios[i]->socketfd : -1;
-            pollFds[i].fd = ios[i]->socketfd;
+            // A sync write may have failed outside the input thread. Report it once.
+            if (ios[i] && ios[i]->disconnected.load() &&
+                !ios[i]->disconnectReported.exchange(true)) {
+                return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
+            }
+            // Already reported connections must no longer be polled.
+            pollFds[i].fd = ios[i] && !ios[i]->disconnected.load() ? ios[i]->socketfd : -1;
             pollFds[i].events = POLLIN;
             pollFds[i].revents = 0;
         }
@@ -213,7 +252,9 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
             );
         }
         for (size_t i = 1; i < iosLen; i++) {
-            if (pollFds[i].revents & POLLHUP) { // If the client disconnected...
+            if (pollFds[i].revents & (POLLHUP | POLLERR | POLLNVAL)) { // If the client disconnected...
+                ios[i]->disconnected.store(true);
+                ios[i]->disconnectReported.store(true);
                 return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
             } else if (pollFds[i].revents & POLLIN) { // If the client sent something...
                 try {
@@ -222,10 +263,9 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
                 } catch (std::exception& e) {
                     std::unique_lock lock(stderrMutex);
                     std::cerr << e.what() << std::endl;
-                    /** @note We should definitely log this,
-                     * but it can fail without throwing for now,
-                     * we just don't need it outside debugging
-                     */
+                    ios[i]->disconnected.store(true);
+                    ios[i]->disconnectReported.store(true);
+                    return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
                 }
             }
         }
@@ -627,11 +667,19 @@ bool InavjagaGSPIO::isSyncReady() {
 }
 
 void InavjagaGSPIO::sendSyncData(const std::string& message) {
+    if (disconnected.load()) return;
     std::unique_lock lock(syncMutex);
+    if (disconnected.load()) return;
     size_t length = message.length();
     int32_t convertedLength = htonl(length);
-    writeAll(this->syncsocketfd, &convertedLength, sizeof(convertedLength));
-    writeAll(this->syncsocketfd, message.c_str(), message.length());
+    /// \note Always remember that || works in C/C++ much like && in Bash
+    if (!writeAll(this->syncsocketfd, &convertedLength, sizeof(convertedLength)) ||
+        !writeAll(this->syncsocketfd, message.c_str(), message.length())) {
+        disconnected.store(true);
+        // Wake a poll or read on the move channel and notify the peer.
+        shutdown(socketfd, SHUT_RDWR);
+        shutdown(syncsocketfd, SHUT_RDWR);
+    }
 }
 
 std::string InavjagaGSPIO::recvSyncData(int timeout) {

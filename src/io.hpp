@@ -2,6 +2,7 @@
 
 #include "player.hpp"
 #include <map>
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <memory>
@@ -42,6 +43,10 @@ protected:
     static const char constantsTermination[3];
     int socketfd;
     int syncsocketfd;
+    // Set when either channel fails; shared by the sync and input threads.
+    std::atomic<bool> disconnected{false};
+    // Set once the input thread has returned the corresponding quit event.
+    std::atomic<bool> disconnectReported{false};
 
     bool recvBool(int timeout = 1000) const;
     void sendCoordinates(const sista::Coordinates& coordinates) const;
