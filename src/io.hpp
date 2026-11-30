@@ -2,6 +2,7 @@
 
 #include "player.hpp"
 #include <map>
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <memory>
@@ -42,6 +43,7 @@ protected:
     static const char constantsTermination[3];
     int socketfd;
     int syncsocketfd;
+    std::atomic<bool> disconnected{false};
 
     bool recvBool(int timeout = 1000) const;
     void sendCoordinates(const sista::Coordinates& coordinates) const;

@@ -82,7 +82,7 @@ inline bool isSocketAlive(int descriptor) {
 }
 
 bool InavjagaGSPIO::isConnectionAlive() {
-    return isSocketAlive(this->socketfd);
+    return !disconnected.load() && isSocketAlive(this->socketfd);
 }
 
 bool ClientRemoteInavjagaIO::isChannelAlive() {
@@ -159,6 +159,7 @@ MoveEvent InavjagaGSPIO::recvMove() {
  * @param moveEvent The move event to transmit
  */
 void InavjagaGSPIO::sendMove(MoveEvent moveEvent) {
+    if (disconnected.load()) return;
     static char buffer[4] = {0};
     snprintf(buffer, 4, "%hu;%c", moveEvent.playerId, moveEvent.move);
     std::unique_lock lock(outputMutex);
@@ -186,7 +187,7 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
         const size_t iosLen = ios.size();
         for (size_t i = 1; i < iosLen; i++) {
             // pollFds[i].fd = ios[i] ? ios[i]->socketfd : -1;
-            pollFds[i].fd = ios[i]->socketfd;
+            pollFds[i].fd = ios[i] && !ios[i]->disconnected.load() ? ios[i]->socketfd : -1;
             pollFds[i].events = POLLIN;
             pollFds[i].revents = 0;
         }
@@ -213,7 +214,8 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
             );
         }
         for (size_t i = 1; i < iosLen; i++) {
-            if (pollFds[i].revents & POLLHUP) { // If the client disconnected...
+            if (pollFds[i].revents & (POLLHUP | POLLERR | POLLNVAL)) { // If the client disconnected...
+                ios[i]->disconnected.store(true);
                 return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
             } else if (pollFds[i].revents & POLLIN) { // If the client sent something...
                 try {
@@ -222,10 +224,8 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
                 } catch (std::exception& e) {
                     std::unique_lock lock(stderrMutex);
                     std::cerr << e.what() << std::endl;
-                    /** @note We should definitely log this,
-                     * but it can fail without throwing for now,
-                     * we just don't need it outside debugging
-                     */
+                    ios[i]->disconnected.store(true);
+                    return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
                 }
             }
         }
@@ -627,6 +627,7 @@ bool InavjagaGSPIO::isSyncReady() {
 }
 
 void InavjagaGSPIO::sendSyncData(const std::string& message) {
+    if (disconnected.load()) return;
     std::unique_lock lock(syncMutex);
     size_t length = message.length();
     int32_t convertedLength = htonl(length);
