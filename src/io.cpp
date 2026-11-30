@@ -86,7 +86,7 @@ bool InavjagaGSPIO::isConnectionAlive() {
 }
 
 bool ClientRemoteInavjagaIO::isChannelAlive() {
-    return this->neighbors[1]->isConnectionAlive();
+    return this->neighbors[1] && this->neighbors[1]->isConnectionAlive();
 }
 
 /** @brief Receives the random seed from the server
