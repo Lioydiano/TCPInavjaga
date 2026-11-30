@@ -132,27 +132,42 @@ void InavjagaGSPIO::sendRandomSeed(uint32_t seed) {
     writeAll(this->socketfd, &converted, sizeof(uint32_t));
 }
 
+/** @brief Converts a buffer in the ID;MOVE format to a MoveEvent
+ * @throws std::runtime_error when the format is invalid
+ * @return A move event
+ */
+static MoveEvent bufferToMoveEvent(char *buffer) {
+    MoveEvent moveEvent = {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE};
+    if (sscanf(buffer, "%hu;%c", &moveEvent.playerId, &moveEvent.move) != 2)
+        throw std::runtime_error("Could not parse a MoveEvent");
+    return moveEvent;
+}
+
 /** @brief Waits for a message from the other end of the channel
  * @throws std::runtime_error when the recv call on the file descriptor fails
  * @return A move event representing the received move
  */
 MoveEvent InavjagaGSPIO::recvMove() {
-    static char buffer[4] = {0};
+    char buffer[5] = {0};
     /** Messages are in the form "ID;MOVE"
      * @note the ID has a variable length, that we can fix by padding
      * @warning for the moment we are capping it to 9 clients
      * @todo extend it to more users by padding
      * @note every move is made of one character
      */
-    // https://stackoverflow.com/questions/71744538/why-would-one-need-to-use-msg-waitall-flag-instead-of-0-flag-why-to-use-it
-    int rc = recv(this->socketfd, &buffer, 1+1+1+1, MSG_WAITALL);
-    MoveEvent moveEvent = {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE};
-    if (rc < 0) {
-        std::string errorBuffer = "Scanning a socket that was expected to be empty gave error code " + std::to_string(rc);
-        throw std::runtime_error(errorBuffer);
+    size_t received = 0;
+    const size_t messageSize = 4;
+    while (received < messageSize) {
+        ssize_t rc = recv(this->socketfd, buffer + received, messageSize - received, 0);
+        if (rc > 0) {
+            received += static_cast<size_t>(rc);
+        } else if (rc == 0) {
+            throw std::runtime_error("Connection closed while receiving a move");
+        } else if (errno != EINTR) {
+            throw std::runtime_error("Receiving a move failed: " + std::string(strerror(errno)));
+        }
     }
-    sscanf(buffer, "%hu;%c", &moveEvent.playerId, &moveEvent.move);
-    return moveEvent;
+    return bufferToMoveEvent(buffer);
 }
 
 /** @brief Sends a message to the other end of the channel
