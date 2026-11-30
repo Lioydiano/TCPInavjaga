@@ -219,7 +219,12 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
         }
         const size_t iosLen = ios.size();
         for (size_t i = 1; i < iosLen; i++) {
-            // pollFds[i].fd = ios[i] ? ios[i]->socketfd : -1;
+            // A sync write may have failed outside the input thread. Report it once.
+            if (ios[i] && ios[i]->disconnected.load() &&
+                !ios[i]->disconnectReported.exchange(true)) {
+                return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
+            }
+            // Already reported connections must no longer be polled.
             pollFds[i].fd = ios[i] && !ios[i]->disconnected.load() ? ios[i]->socketfd : -1;
             pollFds[i].events = POLLIN;
             pollFds[i].revents = 0;
@@ -249,6 +254,7 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
         for (size_t i = 1; i < iosLen; i++) {
             if (pollFds[i].revents & (POLLHUP | POLLERR | POLLNVAL)) { // If the client disconnected...
                 ios[i]->disconnected.store(true);
+                ios[i]->disconnectReported.store(true);
                 return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
             } else if (pollFds[i].revents & POLLIN) { // If the client sent something...
                 try {
@@ -258,6 +264,7 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
                     std::unique_lock lock(stderrMutex);
                     std::cerr << e.what() << std::endl;
                     ios[i]->disconnected.store(true);
+                    ios[i]->disconnectReported.store(true);
                     return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
                 }
             }
@@ -662,10 +669,17 @@ bool InavjagaGSPIO::isSyncReady() {
 void InavjagaGSPIO::sendSyncData(const std::string& message) {
     if (disconnected.load()) return;
     std::unique_lock lock(syncMutex);
+    if (disconnected.load()) return;
     size_t length = message.length();
     int32_t convertedLength = htonl(length);
-    writeAll(this->syncsocketfd, &convertedLength, sizeof(convertedLength));
-    writeAll(this->syncsocketfd, message.c_str(), message.length());
+    /// \note Always remember that || works differently in C/C++ than in Bash
+    if (!writeAll(this->syncsocketfd, &convertedLength, sizeof(convertedLength)) ||
+        !writeAll(this->syncsocketfd, message.c_str(), message.length())) {
+        disconnected.store(true);
+        // Wake a poll or read on the move channel and notify the peer.
+        shutdown(socketfd, SHUT_RDWR);
+        shutdown(syncsocketfd, SHUT_RDWR);
+    }
 }
 
 std::string InavjagaGSPIO::recvSyncData(int timeout) {
