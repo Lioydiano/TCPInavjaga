@@ -254,6 +254,13 @@ int main(int argc, char* argv[]) {
 
         fullProcessFrame(i);
 
+        #if CLIENT
+        if (Player::localPlayer->inventory.meat < 0) {
+            // Starvation ends this client; tell the server to remove its player.
+            localIO->sendMove(MoveEvent{Player::localPlayerId, 'Q'});
+        }
+        #endif
+
         {
             delta = std::chrono::high_resolution_clock::now() - start;
             gameState = std::to_string(i) + "," + serialize(rng) + "," + serializeGameState();
@@ -571,7 +578,9 @@ void fullProcessFrame(int i) {
         Player::localPlayer->dead = true;
         end.store(true);
     }
-    end.store(endConditions());
+    if (endConditions()) {
+        end.store(true);
+    }
 }
 
 void updateClients(RemoteInavjagaIO* remote_) {
