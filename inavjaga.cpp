@@ -138,16 +138,20 @@ int main(int argc, char* argv[]) {
     rng.seed(seed);
 
     #if SERVER
-    for (std::shared_ptr<ServerInavjagaGSPIO> clientConnection : clientConnections) {
-        if (clientConnection == nullptr) continue;
-        if (clientConnection->sendConstants()) {
-            sista::Coordinates spawn_client = negotiateCoordinates(field, clientConnection);
-            Player::players.push_back(std::make_shared<Player>(spawn_client));
-            Player::players.back()->id = Player::players.size() - 1;
-            Player::players.back()->respawnCoordinates = spawn_client;
-            Player::players.back()->mode = Player::Mode::BULLET;
-            field->addPawn(Player::players.back());
+    for (size_t i = 1; i < clientConnections.size();) {
+        auto& clientConnection = clientConnections[i];
+        if (!clientConnection->sendConstants()) {
+            clientConnection->closeConnections();
+            clientConnections.erase(clientConnections.begin() + i);
+            continue;
         }
+        sista::Coordinates spawn_client = negotiateCoordinates(field, clientConnection);
+        Player::players.push_back(std::make_shared<Player>(spawn_client));
+        Player::players.back()->id = Player::players.size() - 1;
+        Player::players.back()->respawnCoordinates = spawn_client;
+        Player::players.back()->mode = Player::Mode::BULLET;
+        field->addPawn(Player::players.back());
+        ++i;
     }
     for (size_t i = 0; i < clientConnections.size(); i++) {
         if (clientConnections[i] == nullptr) continue;

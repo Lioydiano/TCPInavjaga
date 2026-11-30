@@ -103,6 +103,24 @@ bool InavjagaGSPIO::isConnectionAlive() {
     return !disconnected.load() && isSocketAlive(this->socketfd);
 }
 
+/** @brief Closes the still open sockets of the current instance
+ * @note It does not close the same socket twice
+ * @note It sets the closed sockets to their default -1 value
+ */
+void InavjagaGSPIO::closeConnections() {
+    disconnected.store(true);
+    if (socketfd >= 0) {
+        shutdown(socketfd, SHUT_RDWR);
+        close(socketfd);
+        socketfd = -1;
+    }
+    if (syncsocketfd >= 0) {
+        shutdown(syncsocketfd, SHUT_RDWR);
+        close(syncsocketfd);
+        syncsocketfd = -1;
+    }
+}
+
 bool ClientRemoteInavjagaIO::isChannelAlive() {
     return this->neighbors[1] && this->neighbors[1]->isConnectionAlive();
 }
@@ -410,8 +428,6 @@ const char InavjagaGSPIO::noMessage[2] = "n";
 const char InavjagaGSPIO::constantsTermination[3] = "-:";
 
 /** @brief Sends the constants needed for the game from the server to the client
- * @warning This is only returning true, it does not have error handling yet
- * @todo Add error handling from the return codes of send
  * @todo Divide the creation of one big buffer from the sending of the same one
  *       so we can reuse the same buffer for multiple clients and also not waste segments
  * @note From Wireshark captures it turns out that the constants
@@ -470,8 +486,14 @@ bool InavjagaGSPIO::sendConstants() {
 
     buffer.append(InavjagaGSPIO::constantsTermination);
     /// @warning There may be an off by one as the client expects '\0'
-    writeAll(socketfd, buffer.c_str(), buffer.size());
-    return this->recvBool(3000);
+    if (!writeAll(socketfd, buffer.c_str(), buffer.size())) return false;
+    try {
+        return this->recvBool(3000);
+    } catch (const std::runtime_error& e) {
+        std::unique_lock errorLock(stderrMutex);
+        std::cerr << "Could not receive constants acknowledgment: " << e.what() << std::endl;
+        return false;
+    }
 }
 
 /**

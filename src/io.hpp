@@ -41,8 +41,8 @@ protected:
     static const char yesMessage[2];
     static const char noMessage[2];
     static const char constantsTermination[3];
-    int socketfd;
-    int syncsocketfd;
+    int socketfd = -1;
+    int syncsocketfd = -1;
     // Set when either channel fails; shared by the sync and input threads.
     std::atomic<bool> disconnected{false};
     // Set once the input thread has returned the corresponding quit event.
@@ -68,6 +68,7 @@ public:
     void sendMove(MoveEvent);
 
     bool isConnectionAlive();
+    void closeConnections();
 
     static std::pair<size_t, MoveEvent> pollMany(const std::vector<std::shared_ptr<InavjagaGSPIO>>&, int);
 };
