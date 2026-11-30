@@ -103,6 +103,24 @@ bool InavjagaGSPIO::isConnectionAlive() {
     return !disconnected.load() && isSocketAlive(this->socketfd);
 }
 
+/** @brief Closes the still open sockets of the current instance
+ * @note It does not close the same socket twice
+ * @note It sets the closed sockets to their default -1 value
+ */
+void InavjagaGSPIO::closeConnections() {
+    disconnected.store(true);
+    if (socketfd >= 0) {
+        shutdown(socketfd, SHUT_RDWR);
+        close(socketfd);
+        socketfd = -1;
+    }
+    if (syncsocketfd >= 0) {
+        shutdown(syncsocketfd, SHUT_RDWR);
+        close(syncsocketfd);
+        syncsocketfd = -1;
+    }
+}
+
 bool ClientRemoteInavjagaIO::isChannelAlive() {
     return this->neighbors[1] && this->neighbors[1]->isConnectionAlive();
 }
