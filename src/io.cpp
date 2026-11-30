@@ -672,7 +672,7 @@ void InavjagaGSPIO::sendSyncData(const std::string& message) {
     if (disconnected.load()) return;
     size_t length = message.length();
     int32_t convertedLength = htonl(length);
-    /// \note Always remember that || works differently in C/C++ than in Bash
+    /// \note Always remember that || works in C/C++ much like && in Bash
     if (!writeAll(this->syncsocketfd, &convertedLength, sizeof(convertedLength)) ||
         !writeAll(this->syncsocketfd, message.c_str(), message.length())) {
         disconnected.store(true);
