@@ -48,6 +48,7 @@ std::mutex stderrMutex = std::mutex();
 bool speedup = false;
 int lastDeathFrame = 0;
 std::atomic<bool> end{false};
+std::atomic<bool> serverDisconnected{false};
 
 
 int main(int argc, char* argv[]) {
@@ -287,8 +288,10 @@ int main(int argc, char* argv[]) {
             }
             #endif
             #if CLIENT
-            if (int rc = recvUpdates(remoteIO); rc >= 0) {
-                i = rc;
+            if (!serverDisconnected.load()) {
+                if (int rc = recvUpdates(remoteIO); rc >= 0) {
+                    i = rc;
+                }
             }
             #elif SERVER
             updateClients(remoteIO);
@@ -320,6 +323,10 @@ int main(int argc, char* argv[]) {
     deallocateAll();
     localInputThread.join();
     remoteInputThread.join();
+    if (serverDisconnected.load()) {
+        cursor.goTo(HEIGHT, WIDTH + 10);
+        std::cout << "Connection to the server was lost." << std::flush;
+    }
     field->clear();
     cursor.goTo(72, 0); // Move the cursor to the bottom of the screen, so the terminal is not left in a weird state
     std::this_thread::sleep_for(std::chrono::seconds(1)); // Give the time to see the final screen
@@ -1342,6 +1349,13 @@ void input(IO* io) {
     MoveEvent moveEvent = {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE};
     while (!end) {
         moveEvent = io->getMove();
+        #if CLIENT
+        if (!io->isChannelAlive()) {
+            serverDisconnected.store(true);
+            end.store(true);
+            return;
+        }
+        #endif
         if (moveEvent.playerId == INAVJAGA_PLAYER_ID_IGNORE) {
             moveEvent.playerId = Player::localPlayerId;
         }
