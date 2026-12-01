@@ -226,9 +226,9 @@ struct pollfd InavjagaGSPIO::pollFds[10] = {{0,0,0}};
  * @param timeout The time expressed in milliseconds for which to poll for moves
  *                after which the method just returns an empty move
  * @retval {INAVJAGA_PLAYER_ID_IGNORE,INAVJAGA_CHAR_MOVE_IGNORE} when no input
- * @returns The move event and the index of the input source in the given vector
+ * @returns A move or disconnect and the index of its input source
  */
-std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
+PollResult InavjagaGSPIO::pollMany(
     const std::vector<std::shared_ptr<InavjagaGSPIO>>& ios, int timeout = 1000) {
         if (ios.size() > 10) {
             std::unique_lock lock(stderrMutex);
@@ -240,7 +240,7 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
             // A sync write may have failed outside the input thread. Report it once.
             if (ios[i] && ios[i]->disconnected.load() &&
                 !ios[i]->disconnectReported.exchange(true)) {
-                return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
+                return {i, {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE}, true};
             }
             // Already reported connections must no longer be polled.
             pollFds[i].fd = ios[i] && !ios[i]->disconnected.load() ? ios[i]->socketfd : -1;
@@ -261,39 +261,39 @@ std::pair<size_t, MoveEvent> InavjagaGSPIO::pollMany(
                  * we just don't need it outside debugging
                  */
             } // else it just timed out (https://en.ittrip.xyz/c-language/c-timeout-handling)
-            return std::make_pair(
+            return {
                 INAVJAGA_PLAYER_ID_IGNORE,
                 MoveEvent{
                     INAVJAGA_PLAYER_ID_IGNORE,
                     INAVJAGA_CHAR_MOVE_IGNORE
-                }
-            );
+                }, false
+            };
         }
         for (size_t i = 1; i < iosLen; i++) {
             if (pollFds[i].revents & (POLLHUP | POLLERR | POLLNVAL)) { // If the client disconnected...
                 ios[i]->disconnected.store(true);
                 ios[i]->disconnectReported.store(true);
-                return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
+                return {i, {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE}, true};
             } else if (pollFds[i].revents & POLLIN) { // If the client sent something...
                 try {
                     MoveEvent moveEvent = ios[i]->recvMove();
-                    return std::make_pair(i, moveEvent);
+                    return {i, moveEvent, false};
                 } catch (std::exception& e) {
                     std::unique_lock lock(stderrMutex);
                     std::cerr << e.what() << std::endl;
                     ios[i]->disconnected.store(true);
                     ios[i]->disconnectReported.store(true);
-                    return std::make_pair(i, MoveEvent{(player_id_t)i, 'Q'});
+                    return {i, {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE}, true};
                 }
             }
         }
-        return std::make_pair(
+        return {
             INAVJAGA_PLAYER_ID_IGNORE,
             MoveEvent{
                 INAVJAGA_PLAYER_ID_IGNORE,
                 INAVJAGA_CHAR_MOVE_IGNORE
-            }
-        );
+            }, false
+        };
 }
 
 /** Returns a move event by the local player
@@ -342,8 +342,9 @@ MoveEvent RemoteInavjagaIO::getMove(int timeout) {
     while (moveEvent.playerId == INAVJAGA_PLAYER_ID_IGNORE) {
         /// @warning This doesn't return the flow for... potentially forever
         try {
-            // Now a question is what will happen to the nullptr neighbors
-            moveEvent = InavjagaGSPIO::pollMany(this->neighbors).second;
+            PollResult result = InavjagaGSPIO::pollMany(this->neighbors);
+            if (result.disconnected) return handleDisconnect(result.index);
+            moveEvent = result.move;
         } catch (std::exception& e) {
             // It technically doesn't throw at the current stage
         }
@@ -923,6 +924,9 @@ RemoteInavjagaIO::RemoteInavjagaIO(std::initializer_list<std::shared_ptr<ClientI
 }
 
 ServerRemoteInavjagaIO::ServerRemoteInavjagaIO() {}
+MoveEvent ServerRemoteInavjagaIO::handleDisconnect(size_t index) {
+    return {static_cast<player_id_t>(index), 'Q'};
+}
 ServerRemoteInavjagaIO::ServerRemoteInavjagaIO(
     std::vector<std::shared_ptr<ServerInavjagaGSPIO>>& connectionsToClients
 ): RemoteInavjagaIO(connectionsToClients) {}
@@ -942,6 +946,9 @@ void ServerRemoteInavjagaIO::sendGameStateToAll(const std::string& gameState) {
 }
 
 ClientRemoteInavjagaIO::ClientRemoteInavjagaIO() {}
+MoveEvent ClientRemoteInavjagaIO::handleDisconnect(size_t) {
+    return {INAVJAGA_PLAYER_ID_IGNORE, INAVJAGA_CHAR_MOVE_IGNORE};
+}
 ClientRemoteInavjagaIO::ClientRemoteInavjagaIO(
     std::shared_ptr<ClientInavjagaGSPIO> connectionToServer
 ): RemoteInavjagaIO({nullptr, connectionToServer}) {}

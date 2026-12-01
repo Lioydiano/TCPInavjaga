@@ -21,6 +21,12 @@ struct MoveEvent {
     bool operator<(const MoveEvent&) const;
 };
 
+struct PollResult {
+    size_t index;
+    MoveEvent move;
+    bool disconnected;
+};
+
 void disableNagle(int);
 
 /** @brief InavjagaGSP input/output - 
@@ -70,7 +76,7 @@ public:
     bool isConnectionAlive();
     void closeConnections();
 
-    static std::pair<size_t, MoveEvent> pollMany(const std::vector<std::shared_ptr<InavjagaGSPIO>>&, int);
+    static PollResult pollMany(const std::vector<std::shared_ptr<InavjagaGSPIO>>&, int);
 };
 
 /**
@@ -163,6 +169,7 @@ class RemoteInavjagaIO: public InavjagaIO {
 protected:
     std::vector<std::shared_ptr<InavjagaGSPIO>> neighbors;
     RemoteInavjagaIO();
+    virtual MoveEvent handleDisconnect(size_t index) = 0;
 public:
     RemoteInavjagaIO(std::vector<std::shared_ptr<ServerInavjagaGSPIO>>&);
     RemoteInavjagaIO(std::initializer_list<std::shared_ptr<ClientInavjagaGSPIO>>);
@@ -173,6 +180,7 @@ public:
 class ServerRemoteInavjagaIO: public RemoteInavjagaIO {
 protected:
     ServerRemoteInavjagaIO();
+    MoveEvent handleDisconnect(size_t index) override;
 public:
     ServerRemoteInavjagaIO(std::vector<std::shared_ptr<ServerInavjagaGSPIO>>&);
     void sendGameStateToAll(const std::string&);
@@ -180,6 +188,7 @@ public:
 class ClientRemoteInavjagaIO: public RemoteInavjagaIO {
 protected:
     ClientRemoteInavjagaIO();
+    MoveEvent handleDisconnect(size_t index) override;
 public:
     ClientRemoteInavjagaIO(std::shared_ptr<ClientInavjagaGSPIO>);
     bool isChannelAlive();
