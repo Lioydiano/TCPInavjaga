@@ -1350,10 +1350,12 @@ void input(IO* io) {
     while (!end) {
         moveEvent = io->getMove();
         #if CLIENT
-        if (!io->isChannelAlive()) {
-            serverDisconnected.store(true);
-            end.store(true);
-            return;
+        if constexpr (std::is_same_v<IO, RemoteInavjagaIO>) {
+            if (!static_cast<ClientRemoteInavjagaIO*>(io)->isChannelAlive()) {
+                serverDisconnected.store(true);
+                end.store(true);
+                return;
+            }
         }
         #endif
         if (moveEvent.playerId == INAVJAGA_PLAYER_ID_IGNORE) {
