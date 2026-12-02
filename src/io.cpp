@@ -660,21 +660,30 @@ void InavjagaGSPIO::sendNo() {
     writeAll(socketfd, InavjagaGSPIO::noMessage, 2);
 }
 
+/** @brief Waits until it receives InavjagaGSPIO::yesMessage
+ * @warning It relies on InavjagaGSPIO::yesMessage being one character long
+ * @retval false when it fails or it receives a different value
+ * @retval true when it receives exactly InavjagaGSPIO::yesMessage
+ */
 bool InavjagaGSPIO::waitYes(int timeout) {
-    /// @todo this one absolutely needs rewriting with poll()
     char inputBuffer[2] = {0};
-    /// @warning we are not locking the mutex, but where should we do that?
-    std::future<ssize_t> input_ = std::async(recv, socketfd, inputBuffer, (size_t)2, 0);
-    std::future_status status = input_.wait_for(std::chrono::milliseconds(timeout));
-    if (status == std::future_status::ready) {
-        int rc = input_.get();
-        if (rc < 0) return false;
-        /// @todo fix, this is dangerous asf
-        if (strcmp(InavjagaGSPIO::yesMessage, inputBuffer) == 0) {
-            return true;
-        }
+    size_t received = 0;
+    const auto start = std::chrono::steady_clock::now();
+    while (received < sizeof(inputBuffer)) {
+        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - start).count();
+        int remaining = timeout < 0 ? -1 : (elapsed >= timeout ? 0 : timeout - static_cast<int>(elapsed));
+        struct pollfd pollFd = {socketfd, POLLIN, 0};
+        int rc = poll(&pollFd, 1, remaining);
+        if (rc < 0 && errno == EINTR) continue;
+        if (rc <= 0 || !(pollFd.revents & POLLIN)) return false;
+
+        ssize_t count = recv(socketfd, inputBuffer + received, sizeof(inputBuffer) - received, 0);
+        if (count < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
+        if (count <= 0) return false;
+        received += static_cast<size_t>(count);
     }
-    return false;
+    return memcmp(inputBuffer, yesMessage, sizeof(inputBuffer)) == 0;
 }
 
 bool InavjagaGSPIO::isSyncReady() {
