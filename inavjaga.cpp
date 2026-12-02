@@ -259,12 +259,14 @@ int main(int argc, char* argv[]) {
 
         fullProcessFrame(i);
 
-        #if CLIENT
         if (Player::localPlayer->inventory.meat < 0) {
-            // Starvation ends this client; tell the server to remove its player.
-            localIO->sendMove(MoveEvent{Player::localPlayerId, 'Q'});
+            // Starvation ends the game locally; notify the other players.
+            #if CLIENT
+            if (!serverDisconnected.load())
+            #endif
+                localIO->sendMove(MoveEvent{Player::localPlayerId, 'Q'});
+            break;
         }
-        #endif
 
         {
             delta = std::chrono::high_resolution_clock::now() - start;
