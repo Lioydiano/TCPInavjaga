@@ -109,13 +109,13 @@ int main(int argc, char* argv[]) {
         if (clientConnection == nullptr) continue;
         clientConnection->sendRandomSeed(seed);
     }
-    for (std::shared_ptr<ServerInavjagaGSPIO> clientConnection : clientConnections) {
-        if (clientConnection == nullptr) continue;
-        if (!clientConnection->waitYes(2000)) {
-            {
-                std::unique_lock lock(stderrMutex);
-                std::cerr << "No acknowledgment received from client " << clientConnection.get();
-            }
+    for (size_t i = 1; i < clientConnections.size();) {
+        if (!clientConnections[i]->waitYes(2000)) {
+            std::cerr << "No acknowledgment received from client " << clientConnections[i].get() << std::endl;
+            clientConnections[i]->closeConnections();
+            clientConnections.erase(clientConnections.begin() + i);
+        } else {
+            ++i;
         }
     }
     #elif CLIENT
