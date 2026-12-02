@@ -672,7 +672,7 @@ bool InavjagaGSPIO::waitYes(int timeout) {
     while (received < sizeof(inputBuffer)) {
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - start).count();
-        int remaining = timeout < 0 ? -1 : timeout - static_cast<int>(elapsed);
+        int remaining = timeout < 0 ? -1 : (elapsed >= timeout ? 0 : timeout - static_cast<int>(elapsed));
         struct pollfd pollFd = {socketfd, POLLIN, 0};
         int rc = poll(&pollFd, 1, remaining);
         if (rc < 0 && errno == EINTR) continue;
