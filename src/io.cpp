@@ -728,11 +728,12 @@ std::string InavjagaGSPIO::recvSyncData(int timeout) {
     std::string received;
     if (pollFd_.revents & POLLIN) {
         int32_t convertedSize;
-        if (int rc = read(syncsocketfd, &convertedSize, sizeof(convertedSize)); rc < 0) {
+        if (int rc = read(syncsocketfd, &convertedSize, sizeof(convertedSize)); rc <= 0) {
+            if (rc == 0) return "";
             std::unique_lock lock(stderrMutex);
             std::cerr << "Receiving message length failed with error " << rc
                       << " (" << errno << ")" << std::endl;
-            throw std::runtime_error("Receiving message length failed");
+            return "";
         }
         size_t size = ntohl(convertedSize);
         // char* buffer = (char*)calloc(size, sizeof(char));
@@ -768,12 +769,9 @@ std::string InavjagaGSPIO::recvSyncData(int timeout) {
                     std::unique_lock lock(stderrMutex);
                     std::cerr << "Receiving message failed with error " << rc
                             << " (" << errno << ")" << std::endl;
-                    throw std::runtime_error("Receiving message failed");
+                    return "";
                 } else if (rc == 0) {
-                    std::unique_lock lock(stderrMutex);
-                    std::cerr << "Receiving message enountered EOF, since rc=" << rc
-                            << " (" << errno << ")" << std::endl;
-                    return received;
+                    return "";
                 } else if (rc > 0) {
                     received.append(buffer.data() + received.size(), rc);
                     size -= rc;
