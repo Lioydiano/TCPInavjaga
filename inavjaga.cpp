@@ -240,6 +240,9 @@ int main(int argc, char* argv[]) {
 
     auto start = std::chrono::high_resolution_clock::now();
     std::chrono::duration<double> delta;
+    #if CLIENT
+    bool offline = false;
+    #endif
     for (int i=0; !end; i++) {
         std::this_thread::sleep_for(std::chrono::milliseconds(
             ((int)(FRAME_DURATION / (std::pow(1 + (int)speedup, 2))))
@@ -257,6 +260,12 @@ int main(int argc, char* argv[]) {
         #endif
         start = std::chrono::high_resolution_clock::now();
 
+        #if CLIENT
+        if (serverDisconnected.load() && !offline) {
+            enterOfflineMode();
+            offline = true;
+        }
+        #endif
         fullProcessFrame(i);
 
         if (Player::localPlayer->inventory.meat < 0) {
@@ -325,10 +334,6 @@ int main(int argc, char* argv[]) {
     deallocateAll();
     localInputThread.join();
     remoteInputThread.join();
-    if (serverDisconnected.load()) {
-        cursor.goTo(HEIGHT, WIDTH + 10);
-        std::cout << "Connection to the server was lost." << std::flush;
-    }
     field->clear();
     cursor.goTo(72, 0); // Move the cursor to the bottom of the screen, so the terminal is not left in a weird state
     std::this_thread::sleep_for(std::chrono::seconds(1)); // Give the time to see the final screen
@@ -616,6 +621,8 @@ int recvUpdates(RemoteInavjagaIO* remote_) {
     ClientRemoteInavjagaIO* remote = (ClientRemoteInavjagaIO*)remote_;
     std::string serverGameState;
     serverGameState = remote->recvGameState();
+    // Once the server is disconnected, any further updates from it shall be ignored
+    if (serverDisconnected.load()) return -1;
     rtrimGameState(serverGameState); // To cut out garbage in the string
     #if DEBUG
     {
@@ -1353,9 +1360,9 @@ void input(IO* io) {
         moveEvent = io->getMove();
         #if CLIENT
         if constexpr (std::is_same_v<IO, RemoteInavjagaIO>) {
-            if (!static_cast<ClientRemoteInavjagaIO*>(io)->isChannelAlive()) {
+            if (!static_cast<ClientRemoteInavjagaIO*>(io)->isChannelAlive() ||
+                (moveEvent.playerId == 0 && moveEvent.move == 'Q')) {
                 serverDisconnected.store(true);
-                end.store(true);
                 return;
             }
         }
@@ -1371,7 +1378,9 @@ void input(IO* io) {
             std::unique_lock lock(movesBufferMutex);
             movesBuffer.push(moveEvent);
             #if CLIENT
+            // Don't forward a move when you are a client and you received it remotely
             if (std::is_same<IO, RemoteInavjagaIO>::value) continue;
+            if (serverDisconnected.load()) continue; // No way to forward the move
             #endif
             #if DEBUG
             auto start = std::chrono::high_resolution_clock::now();
@@ -1709,6 +1718,26 @@ sista::Coordinates negotiateCoordinates(std::weak_ptr<sista::SwappableField> fie
         }
     }
     return candidate;
+}
+
+/** @brief Enters offline mode
+ * @details Empties the buffer of moves received from a remote source
+ * @note Called by the game thread after the remote input thread stops.
+ */
+void enterOfflineMode() {
+    std::unique_lock lock(movesBufferMutex);
+    std::priority_queue<MoveEvent> localMoves;
+    while (!movesBuffer.empty()) {
+        MoveEvent move = movesBuffer.top();
+        movesBuffer.pop();
+        if (move.playerId == Player::localPlayerId) localMoves.push(move);
+    }
+    movesBuffer.swap(localMoves);
+    for (size_t i = 0; i < Player::players.size(); ++i) {
+        if (i == Player::localPlayerId || !Player::players[i]) continue;
+        Player::players[i]->remove();
+        Player::players[i].reset();
+    }
 }
 
 void deallocateAll() {

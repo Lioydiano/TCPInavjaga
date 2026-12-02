@@ -35,6 +35,7 @@ sista::Coordinates negotiateCoordinates(std::weak_ptr<sista::SwappableField>, st
 
 void generateTunnels();
 void intro();
+void enterOfflineMode();
 void tutorial();
 void spawnInitialEnemies();
 void processMoves();
