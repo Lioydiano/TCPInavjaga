@@ -667,43 +667,23 @@ void InavjagaGSPIO::sendNo() {
  */
 bool InavjagaGSPIO::waitYes(int timeout) {
     char inputBuffer[2] = {0};
-    struct pollfd pollFd = {0,0,0};
-    pollFd.fd = this->socketfd;
-    pollFd.events = POLLIN;
-    pollFd.revents = 0;
-    errno = 0;
-    auto start = std::chrono::high_resolution_clock::now();
-    while (true) {
-        int elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::high_resolution_clock::now() - start
-        ).count();
-        if (elapsed >= timeout) return false;
-        if (int rc = poll(&pollFd, 1, timeout - elapsed); rc < 0) {
-            if (errno == EINTR) continue;
-            std::cerr << "Polling failed with error " << rc << " (" << errno << ")" << std::endl;
-            return false;
-        } else {
-            break;
-        }
+    size_t received = 0;
+    const auto start = std::chrono::steady_clock::now();
+    while (received < sizeof(inputBuffer)) {
+        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - start).count();
+        int remaining = timeout < 0 ? -1 : timeout - static_cast<int>(elapsed);
+        struct pollfd pollFd = {.fd = socketfd, .events = POLLIN, .revents = 0};
+        int rc = poll(&pollFd, 1, remaining);
+        if (rc < 0 && errno == EINTR) continue;
+        if (rc <= 0 || !(pollFd.revents & POLLIN)) return false;
+
+        ssize_t count = recv(socketfd, inputBuffer + received, sizeof(inputBuffer) - received, 0);
+        if (count < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
+        if (count <= 0) return false;
+        received += static_cast<size_t>(count);
     }
-    if (pollFd.revents & POLLIN) {
-        errno = 0;
-        /** \todo Accumulate both acknowledgment bytes within the timeout. A short
-          * read can leave the terminating byte in the stream for the next message.
-          */
-        if (int rc = recv(socketfd, inputBuffer, (size_t)2, 0); rc <= 0) {
-            std::cerr << "Receiving failed with error " << rc << " (" << errno << ")" << std::endl;
-            return false;
-        }
-        #if DEBUG
-        fprintf(stderr, "We received %c\n", inputBuffer[0]);
-        #endif
-        /// @todo fix, this is dangerous asf
-        if (strcmp(InavjagaGSPIO::yesMessage, inputBuffer) == 0) {
-            return true;
-        }
-    }
-    return false;
+    return memcmp(inputBuffer, yesMessage, sizeof(inputBuffer)) == 0;
 }
 
 bool InavjagaGSPIO::isSyncReady() {
