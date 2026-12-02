@@ -672,12 +672,15 @@ bool InavjagaGSPIO::waitYes(int timeout) {
     pollFd.events = POLLIN;
     pollFd.revents = 0;
     errno = 0;
+    auto start = std::chrono::high_resolution_clock::now();
     while (true) {
-        /// \todo Don't restart the timeout each time
-        int rc1 = poll(&pollFd, 1, timeout);
-        if (rc1 < 0) {
+        int elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::high_resolution_clock::now() - start
+        ).count();
+        if (elapsed >= timeout) return false;
+        if (int rc = poll(&pollFd, 1, timeout - elapsed); rc < 0) {
             if (errno == EINTR) continue;
-            std::cerr << "Polling failed with error " << rc1 << " (" << errno << ")" << std::endl;
+            std::cerr << "Polling failed with error " << rc << " (" << errno << ")" << std::endl;
             return false;
         } else {
             break;
