@@ -660,15 +660,41 @@ void InavjagaGSPIO::sendNo() {
     writeAll(socketfd, InavjagaGSPIO::noMessage, 2);
 }
 
+/** @brief Waits until it receives InavjagaGSPIO::yesMessage
+ * @warning It relies on InavjagaGSPIO::yesMessage being one character long
+ * @retval false when it fails or it receives a different value
+ * @retval true when it receives exactly InavjagaGSPIO::yesMessage
+ */
 bool InavjagaGSPIO::waitYes(int timeout) {
-    /// @todo this one absolutely needs rewriting with poll()
     char inputBuffer[2] = {0};
-    /// @warning we are not locking the mutex, but where should we do that?
-    std::future<ssize_t> input_ = std::async(recv, socketfd, inputBuffer, (size_t)2, 0);
-    std::future_status status = input_.wait_for(std::chrono::milliseconds(timeout));
-    if (status == std::future_status::ready) {
-        int rc = input_.get();
-        if (rc < 0) return false;
+    struct pollfd pollFd = {0,0,0};
+    pollFd.fd = this->socketfd;
+    pollFd.events = POLLIN;
+    pollFd.revents = 0;
+    errno = 0;
+    while (true) {
+        /// \todo Don't restart the timeout each time
+        int rc1 = poll(&pollFd, 1, timeout);
+        if (rc1 < 0) {
+            if (errno == EINTR) continue;
+            std::cerr << "Polling failed with error " << rc1 << " (" << errno << ")" << std::endl;
+            return false;
+        } else {
+            break;
+        }
+    }
+    if (pollFd.revents & POLLIN) {
+        errno = 0;
+        /** \todo Accumulate both acknowledgment bytes within the timeout. A short
+          * read can leave the terminating byte in the stream for the next message.
+          */
+        if (int rc = recv(socketfd, inputBuffer, (size_t)2, 0); rc <= 0) {
+            std::cerr << "Receiving failed with error " << rc << " (" << errno << ")" << std::endl;
+            return false;
+        }
+        #if DEBUG
+        fprintf(stderr, "We received %c\n", inputBuffer[0]);
+        #endif
         /// @todo fix, this is dangerous asf
         if (strcmp(InavjagaGSPIO::yesMessage, inputBuffer) == 0) {
             return true;
