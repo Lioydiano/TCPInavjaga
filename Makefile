@@ -113,6 +113,12 @@ else
 	@echo "USE_LOCAL_SISTA=0, skipping local Sista vendoring"
 endif
 
+test-server-starvation: $(filter-out $(BUILD_DIR)/inavjaga.o,$(OBJ))
+	$(CXX) $(CXXFLAGS) $(DEFINEFLAGS) -o $(BUILD_DIR)/test-server-starvation.out tests/server_starvation.cpp $^ $(LDFLAGS)
+	$(BUILD_DIR)/test-server-starvation.out
+
+test: test-server-starvation
+
 clean:
 	rm -f *.o
 	rm -f src/*.o
@@ -122,4 +128,5 @@ clean:
 	rm -f include/sista/*.d
 	rm -rf build
 
-.PHONY: all clean prepare-local-sista
+.PHONY: all clean prepare-local-sista test \
+	test-server-starvation
