@@ -113,17 +113,27 @@ else
 	@echo "USE_LOCAL_SISTA=0, skipping local Sista vendoring"
 endif
 
-TEST_SRC = $(wildcard tests/*.cpp)
-TEST_BIN = $(patsubst tests/%.cpp,$(BUILD_DIR)/tests/%.out,$(TEST_SRC))
 TEST_OBJ = $(filter-out $(BUILD_DIR)/inavjaga.o,$(OBJ))
+INTEGRATION_TEST_SRC = $(wildcard tests/integration/*.cpp)
+UNIT_TEST_SRC = $(wildcard tests/unit/*.cpp)
+INTEGRATION_TEST_BIN = $(patsubst tests/integration/%.cpp,$(BUILD_DIR)/tests/integration/%.out,$(INTEGRATION_TEST_SRC))
+UNIT_TEST_BIN = $(patsubst tests/unit/%.cpp,$(BUILD_DIR)/tests/unit/%.out,$(UNIT_TEST_SRC))
 
-$(BUILD_DIR)/tests/%.out: tests/%.cpp $(TEST_OBJ) | prepare-local-sista
+$(BUILD_DIR)/tests/integration/%.out: tests/integration/%.cpp $(TEST_OBJ) | prepare-local-sista
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(DEFINEFLAGS) -o $@ $< $(TEST_OBJ) $(LDFLAGS)
 
-test-integration: $(TEST_BIN)
-	@set -e; for test in $(TEST_BIN); do $$test; done
-test: test-integration
+$(BUILD_DIR)/tests/unit/%.out: tests/unit/%.cpp $(TEST_OBJ) | prepare-local-sista
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(DEFINEFLAGS) -o $@ $< $(TEST_OBJ) $(LDFLAGS)
+
+test-integration: $(INTEGRATION_TEST_BIN)
+	@set -e; for test in $(INTEGRATION_TEST_BIN); do $$test; done
+
+test-unit: $(UNIT_TEST_BIN)
+	@set -e; for test in $(UNIT_TEST_BIN); do $$test; done
+
+test: test-unit test-integration
 
 clean:
 	rm -f *.o

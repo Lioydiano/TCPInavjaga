@@ -1,5 +1,5 @@
 #define main inavjaga_main
-#include "../inavjaga.cpp"
+#include "../../inavjaga.cpp"
 #undef main
 
 #include <cassert>
