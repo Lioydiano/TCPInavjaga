@@ -26,7 +26,7 @@ public:
     void sendMove(MoveEvent) override { ++sends; }
 };
 
-int main() {
+void testServerQuitAndOfflineTransition() {
     int sockets[2];
     assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
     auto serverConnection = std::make_shared<TestServer>(sockets[0]);
@@ -78,8 +78,10 @@ int main() {
     assert(!end.load() && Player::localPlayer == local);
     close(sockets[0]);
     close(sockets[1]);
+}
 
-    // Losing the connection without a quit message also enters offline mode.
+void testConnectionLossEntersOfflineMode() {
+    int sockets[2];
     end.store(false);
     serverDisconnected.store(false);
     assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
@@ -89,8 +91,10 @@ int main() {
     input<RemoteInavjagaIO>(&lostServerIO);
     assert(serverDisconnected.load() && !end.load());
     close(sockets[0]);
+}
 
-    // EOF on the sync socket must not read an uninitialized message length.
+void testSyncSocketEofReturnsEmptyData() {
+    int sockets[2];
     int sync[2];
     assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
     assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sync) == 0);
@@ -100,4 +104,10 @@ int main() {
     close(sync[0]);
     close(sockets[0]);
     close(sockets[1]);
+}
+
+int main() {
+    testServerQuitAndOfflineTransition();
+    testConnectionLossEntersOfflineMode();
+    testSyncSocketEofReturnsEmptyData();
 }

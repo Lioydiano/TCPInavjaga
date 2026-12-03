@@ -113,11 +113,17 @@ else
 	@echo "USE_LOCAL_SISTA=0, skipping local Sista vendoring"
 endif
 
-test-server-starvation: $(filter-out $(BUILD_DIR)/inavjaga.o,$(OBJ))
-	$(CXX) $(CXXFLAGS) $(DEFINEFLAGS) -o $(BUILD_DIR)/test-server-starvation.out tests/server_starvation.cpp $^ $(LDFLAGS)
-	$(BUILD_DIR)/test-server-starvation.out
+TEST_SRC = $(wildcard tests/*.cpp)
+TEST_BIN = $(patsubst tests/%.cpp,$(BUILD_DIR)/tests/%.out,$(TEST_SRC))
+TEST_OBJ = $(filter-out $(BUILD_DIR)/inavjaga.o,$(OBJ))
 
-test: test-server-starvation
+$(BUILD_DIR)/tests/%.out: tests/%.cpp $(TEST_OBJ) | prepare-local-sista
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(DEFINEFLAGS) -o $@ $< $(TEST_OBJ) $(LDFLAGS)
+
+test-integration: $(TEST_BIN)
+	@set -e; for test in $(TEST_BIN); do $$test; done
+test: test-integration
 
 clean:
 	rm -f *.o
@@ -128,5 +134,4 @@ clean:
 	rm -f include/sista/*.d
 	rm -rf build
 
-.PHONY: all clean prepare-local-sista test \
-	test-server-starvation
+.PHONY: all clean prepare-local-sista test test-integration
