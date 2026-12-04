@@ -37,7 +37,7 @@ std::optional<sista::Coordinates> findWallBreach(
     bool foundBelow = false;
     bool foundAbove = false;
 
-    while (!pending.empty() && !foundBelow && !foundAbove) {
+    while (!pending.empty() && !(foundBelow && foundAbove)) {
         auto coords = pending.top();
         pending.pop();
         if (isOutOfBounds(coords) || visited.count(coords)) continue;
