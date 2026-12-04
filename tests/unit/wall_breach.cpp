@@ -40,6 +40,7 @@ void hitCompletingAThreeRowGapCreatesABreach() {
     );
 
     assert(breach.has_value());
+    assert(breach.value() == Coordinates(8, 9));
 }
 
 void isolatedHitDoesNotBreachAnIntactBelt() {
@@ -59,7 +60,7 @@ void isolatedHitDoesNotBreachAnIntactBelt() {
 void searchesAroundABlockedDirectExit() {
     // X is hit; O blocks the direct upper gap. Two nearby gaps still connect
     // around O through the belt.
-    //       x=8 9 10
+    //      x=8 9 10
     // y=5    . . .
     //   6    . O #
     //   7    . X #
@@ -77,12 +78,13 @@ void searchesAroundABlockedDirectExit() {
     );
 
     assert(breach.has_value());
+    assert(breach.value() == Coordinates(8, 9));
 }
 
 void ignoresOutOfBoundsCellsAtTheBoardCorner() {
     // At (0,0), up and left are outside the board; the remaining neighbors
     // are blocked. The search must not wrap around the unsigned coordinates.
-    //       x=0 1
+    //      x=0 1
     // y=0    X #
     //   1    # .
     const Coordinates wall{0, 0};
