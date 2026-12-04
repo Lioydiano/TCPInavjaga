@@ -123,9 +123,9 @@ $(BUILD_DIR)/tests/integration/%.out: tests/integration/%.cpp $(TEST_OBJ) | prep
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(DEFINEFLAGS) -o $@ $< $(TEST_OBJ) $(LDFLAGS)
 
-$(BUILD_DIR)/tests/unit/%.out: tests/unit/%.cpp $(TEST_OBJ) | prepare-local-sista
+$(BUILD_DIR)/tests/unit/wall_breach.out: tests/unit/wall_breach.cpp src/wall_breach.cpp | prepare-local-sista
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(DEFINEFLAGS) -o $@ $< $(TEST_OBJ) $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
 test-integration: $(INTEGRATION_TEST_BIN)
 	@set -e; for test in $(INTEGRATION_TEST_BIN); do $$test; done
