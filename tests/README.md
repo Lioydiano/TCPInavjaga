@@ -6,8 +6,30 @@ We have integration tests under [`integration/`](integration/) and unit tests un
 
 ### Integration tests
 
+> [!TIP]
+> Add a `.cpp` file under [`integration/`](integration/). The Makefile discovers these files automatically, so no target entry is needed.
+
+Integration tests link the project objects except `inavjaga.o`.
+
+If a test needs the application's globals or functions defined in `inavjaga.cpp`, include that file with its `main` renamed, as the test supplies its own `main`:
+
+```cpp
+#define main inavjaga_main
+#include "../../inavjaga.cpp"
+#undef main
+
+#include <cassert>
+
+int main() {
+    // Arrange the scenario, call the code, and assert the result.
+}
+```
+
 > [!NOTE]
-> TODO
+> The coupling with globals and functions in `inavjaga.cpp` is something we aim to get rid of, so this inconvenience may not be there forever.
+
+> [!Warning]
+> Remember to reset global state between scenarios.
 
 ### Unit test
 
