@@ -12,3 +12,4 @@ core
 .build-flags
 .deps/
 include/sista/
+build/

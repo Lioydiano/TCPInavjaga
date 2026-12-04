@@ -1,12 +1,8 @@
 #include "wall.hpp"
 #include "constants.hpp"
-#include "direction.hpp"
-#include <stack>
-#include <set>
-#include <unordered_map>
+#include "wall_breach.hpp"
 #include <map>
 
-extern std::unordered_map<Direction, sista::Coordinates> directionMap;
 extern std::map<int, std::vector<int>> breaches; // Central breaches, "holes"
 extern std::shared_ptr<sista::SwappableField> field;
 
@@ -19,69 +15,31 @@ void Wall::remove() {
     field->erasePawn(this);
     Entity::removeOwner(Wall::walls, this);
 }
+/** @brief Process a single hit, worth 1hp
+ * @note alters the global status "breaches"
+ * @retval true when the wall was destroyed
+ * @retval false when the wall was not destroyed
+ */
 bool Wall::takeHit() {
     if (--strength <= 0) {
-        // Verify if this creates a new breach by a DFS
-        std::stack<sista::Coordinates> dfs({
-            coordinates + directionMap[Direction::UP],
-            coordinates + directionMap[Direction::LEFT],
-            coordinates + directionMap[Direction::DOWN],
-            coordinates + directionMap[Direction::RIGHT]
-        });
-        std::set<sista::Coordinates> visited;
-        visited.insert({coordinates});
-        sista::Coordinates coords, breach;
-        bool foundBelowExit = false;
-        bool foundAboveExit = false;
-        while (!dfs.empty() && !foundBelowExit && !foundAboveExit) {
-            coords = dfs.top();
-            dfs.pop();
-
-            if (field->isOutOfBounds(coords)) continue; // Exiting the field
-            if (visited.count(coords)) continue; // Already visited
-            visited.insert(coords);
-
-            if (field->isOccupied(coords)) { // Cell is not free
-                Type type = ((Entity*)field->getPawn(coords))->type;
-                if (type == Type::WALL || type == Type::PORTAL) continue;
+        std::optional<sista::Coordinates> breach = findWallBreach(
+            coordinates, WIDTH, TUNNEL_UNIT,
+            [](sista::Coordinates coords) { return field->isOutOfBounds(coords); },
+            [](sista::Coordinates coords) {
+                if (!field->isOccupied(coords)) return false;
+                auto entity = static_cast<Entity*>(field->getPawn(coords));
+                return entity->type == Type::WALL || entity->type == Type::PORTAL;
             }
-            if (coords.y % (TUNNEL_UNIT * 3) == 0) { // Exiting the breach from below
-                foundBelowExit = true;
-                // The breach was right above for how neighbouring is defined in a grid
-                breach = coords + directionMap[Direction::UP];
-            }
-            if (coords.y % (TUNNEL_UNIT * 3) < TUNNEL_UNIT * 2) { // Exiting the breach on the upper side
-                foundAboveExit = true;
-                continue;
-            }
-            if (coords.x < TUNNEL_UNIT * 2
-                && (coords.y / TUNNEL_UNIT / 3) % 2 == 0) {
-                // On "even" tunnels we should not consider part of the breach the part to the left
-                continue;
-            } else if (coords.x >= WIDTH-(TUNNEL_UNIT * 2)
-                        && (coords.y / TUNNEL_UNIT / 3) % 2 == 1) {
-                // On "odd" tunnels we should not consider part of the breach the part to the right
-                continue;
-            }
-            if (foundBelowExit && foundAboveExit) break;
-            
-            dfs.push(coords + directionMap[Direction::UP]);
-            dfs.push(coords + directionMap[Direction::LEFT]);
-            dfs.push(coords + directionMap[Direction::DOWN]);
-            dfs.push(coords + directionMap[Direction::RIGHT]);
-        }
-        if (foundBelowExit && foundAboveExit) {
-            if (breaches.count(breach.y)) {
-                breaches[breach.y].push_back(breach.x);
-            } else {
-                breaches[breach.y] = {breach.x};
-            }
+        );
+        if (breach) {
+            breaches[breach->y].push_back(breach->x);
         }
         this->remove();
         return true;
     }
     return false;
 }
+
 std::vector<std::shared_ptr<Wall>>* Wall::entities = &Wall::walls;
 std::bernoulli_distribution Wall::wearing(WALL_WEARING_PROBABILITY);
 sista::ANSISettings Wall::wallStyle = {

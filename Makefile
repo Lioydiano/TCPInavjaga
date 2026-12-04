@@ -113,6 +113,28 @@ else
 	@echo "USE_LOCAL_SISTA=0, skipping local Sista vendoring"
 endif
 
+TEST_OBJ = $(filter-out $(BUILD_DIR)/inavjaga.o,$(OBJ))
+INTEGRATION_TEST_SRC = $(wildcard tests/integration/*.cpp)
+UNIT_TEST_SRC = $(wildcard tests/unit/*.cpp)
+INTEGRATION_TEST_BIN = $(patsubst tests/integration/%.cpp,$(BUILD_DIR)/tests/integration/%.out,$(INTEGRATION_TEST_SRC))
+UNIT_TEST_BIN = $(patsubst tests/unit/%.cpp,$(BUILD_DIR)/tests/unit/%.out,$(UNIT_TEST_SRC))
+
+$(BUILD_DIR)/tests/integration/%.out: tests/integration/%.cpp $(TEST_OBJ) | prepare-local-sista
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(DEFINEFLAGS) -o $@ $< $(TEST_OBJ) $(LDFLAGS)
+
+$(BUILD_DIR)/tests/unit/wall_breach.out: tests/unit/wall_breach.cpp src/wall_breach.cpp | prepare-local-sista
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+
+test-integration: $(INTEGRATION_TEST_BIN)
+	@set -e; for test in $(INTEGRATION_TEST_BIN); do $$test; done
+
+test-unit: $(UNIT_TEST_BIN)
+	@set -e; for test in $(UNIT_TEST_BIN); do $$test; done
+
+test: test-unit test-integration
+
 clean:
 	rm -f *.o
 	rm -f src/*.o
@@ -122,4 +144,4 @@ clean:
 	rm -f include/sista/*.d
 	rm -rf build
 
-.PHONY: all clean prepare-local-sista
+.PHONY: all clean prepare-local-sista test test-integration
