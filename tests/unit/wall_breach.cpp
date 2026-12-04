@@ -57,6 +57,27 @@ void isolatedHitDoesNotBreachAnIntactBelt() {
     assert(!breach.has_value());
 }
 
+void reachingOnlyTheLowerTunnelIsNotABreach() {
+    // The lower gap is open, but the upper side of the belt remains sealed.
+    // Reaching the lower tunnel alone must not count as connecting both sides.
+    //      x=8 9 10
+    // y=5    . . .  upper tunnel
+    //   6    # # #
+    //   7    # X #  three-row wall belt
+    //   8    # . #
+    //   9    . . .  lower tunnel
+    const Coordinates wall{7, 9};
+    const std::set<Coordinates> gaps = {{8, 9}};
+    auto blocksBreach = [&gaps](Coordinates coords) {
+        return isWallBelt(coords) && gaps.count(coords) == 0;
+    };
+    auto breach = findWallBreach(
+        wall, kWidth, kTunnelUnit, isOutsideBoard, blocksBreach
+    );
+
+    assert(!breach.has_value());
+}
+
 void searchesAroundABlockedDirectExit() {
     // X is hit; O blocks the direct upper gap. Two nearby gaps still connect
     // around O through the belt.
@@ -101,6 +122,7 @@ void ignoresOutOfBoundsCellsAtTheBoardCorner() {
 int main() {
     hitCompletingAThreeRowGapCreatesABreach();
     isolatedHitDoesNotBreachAnIntactBelt();
+    reachingOnlyTheLowerTunnelIsNotABreach();
     searchesAroundABlockedDirectExit();
     ignoresOutOfBoundsCellsAtTheBoardCorner();
 }
