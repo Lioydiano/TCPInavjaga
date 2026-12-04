@@ -50,7 +50,6 @@ std::optional<sista::Coordinates> findWallBreach(
         }
         if (coords.y % (tunnelUnit * 3) < tunnelUnit * 2) {
             foundAbove = true;
-            continue;
         }
         // If the exploration goes out of the walls' belt...
         if (coords.x < tunnelUnit * 2
