@@ -1,94 +1,56 @@
-# Inävjaga
+# TCPInavjaga
 
-**Inävjaga** is a [Sista](https://github.com/FLAK-ZOSO/Sista)-based C++ terminal videogame.
+A TCP client/server version of [Inävjaga](https://github.com/FLAK-ZOSO/Inavjaga), a C++ terminal game based on [Sista](https://github.com/FLAK-ZOSO/Sista).
 
-![Inävjaga banner](image/banner.png)
+![banner](image/banner.png)
 
-## Installation
+## Build
 
-### From release executable
-
-You can download the latest release executable for your operative system from the [releases page](https://github.com/FLAK-ZOSO/Inavjaga/releases).
-
-https://github.com/user-attachments/assets/9b4b2371-a87a-4a30-b22d-b42b4e279a4a
-
-This approach is unlikely to work for MacOS users for the following reasons:
-- the game is not signed, so it will be blocked by the system;
-- the game is not statically linked and that's impossible to achieve [by Apple's design choices](https://discussions.apple.com/thread/1945589?sortBy=rank) despite [various attempts](https://github.com/skaht/Csu-85/issues/2) to do so;
-Thus, if you are a MacOS user, you should compile the game (and the sista library) from source as explained below.
-
-### From source
-
-This approach allows you to customize the game (by editing `constants.hpp`) and access the source code.
-
-The requisites for this approach are:
-- familiarity with the shell that your operative system provides
-- `git` version control system
-- `g++` compiler, must support ISO C++17 or GNU C++17
-- `make` utility
-
-You can potentially use just `g++` and copy-paste the commands from the `Makefile` or from below.
-The same goes for `git`, you can download the source code as a ZIP archive, but using `git` is recommended for pulling updates without downloading the whole archive again.
-
-You can clone the repository and compile the game from source as follows:
+Requires a C++17 compiler, GNU Make, and Sista. On systems with Sista installed:
 
 ```bash
-git clone https://github.com/FLAK-ZOSO/Inavjaga
-cd Inavjaga
 make
+make SERVER=1
 ```
 
-On Windows (MinGW/MSYS2), the `Makefile` can automatically [vendor](https://stackoverflow.com/questions/26217488/what-is-vendoring) `Sista` from source into `include/sista` and compile it locally.
+To build with a local copy of Sista (vendored into `include/sista`):
 
 ```bash
-make USE_LOCAL_SISTA=1 STATIC=1
+make USE_LOCAL_SISTA=1
+make SERVER=1 USE_LOCAL_SISTA=1
 ```
 
-The first local build will clone `FLAK-ZOSO/Sista` into `.deps/Sista` and copy `include/sista` from there.
+The client build creates `inavjaga`; the server build creates `inavjagaServer`.
 
-If you don't have `make` installed, you can copy and paste the following commands in your terminal after having manually copied [`FLAK-ZOSO/Sista:/include](https://github.com/FLAK-ZOSO/Sista/tree/main/include/sista) to the right location:
+## Run
+
+Both programs take...
+
+- the server address
+- moves port
+- synchronization port
 
 ```bash
-git clone https://github.com/FLAK-ZOSO/Sista
-cp -r Sista/include/* include/
+# Player 1
+./inavjagaServer 203.0.113.42 9999 9998 2>server.log
+
+# Player 2
+./inavjaga 203.0.113.42 9999 9998 2>client.log
+
+# Player 3
+./inavjaga 203.0.113.42 9999 9998 2>client.log
 ```
-_How to do that in Bash_
+
+Use the same address and ports for each client.
 
 ```bash
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c inavjaga.cpp -o inavjaga.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/inventory.cpp -o src/inventory.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/entity.cpp -o src/entity.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/portal.cpp -o src/portal.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/player.cpp -o src/player.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/archer.cpp -o src/archer.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/worm.cpp -o src/worm.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/wall.cpp -o src/wall.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/bullet.cpp -o src/bullet.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/chest.cpp -o src/chest.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/mine.cpp -o src/mine.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c src/enemyBullet.cpp -o src/enemyBullet.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c include/sista/ANSI-Settings.cpp -o include/sista/ANSI-Settings.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c include/sista/border.cpp -o include/sista/border.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c include/sista/coordinates.cpp -o include/sista/coordinates.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c include/sista/cursor.cpp -o include/sista/cursor.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c include/sista/field.cpp -o include/sista/field.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -c include/sista/pawn.cpp -o include/sista/pawn.o
-g++ -std=c++17 -Wpedantic -Wno-narrowing -g -o inavjaga inavjaga.o src/inventory.o src/entity.o src/portal.o src/player.o src/archer.o src/worm.o src/wall.o src/bullet.o src/chest.o src/mine.o src/enemyBullet.o include/sista/ANSI-Settings.o include/sista/border.o include/sista/coordinates.o include/sista/cursor.o include/sista/field.o include/sista/pawn.o -lpthread
+# Player 1
+./inavjagaServer 127.0.0.1 9999 9998 2>server.log
+
+# Player 2
+./inavjaga 127.0.0.1 9999 9998 2>client.log
 ```
-
-After compiling the game, you can run it with:
-
-```bash
-# On Linux and MacOS (or other Unix-like systems)
-./inavjaga
-```
-
-```bash
-# On Windows (cmd.exe, while PowerShell goes with `.\inavjaga.exe`)
-inavjaga.exe
-```
-
-If you compile the game from source, you will be able to customize and rebalance the game by editing the `constants.hpp` file and not only.
+*A localhost example just in case*
 
 ## Description
 
@@ -142,19 +104,11 @@ The game features portals that can be used exclusively by the player to travel b
 
 ### Controls
 
-The controls for motion are:
-- `W`, `A`, `S`, `D`: move the character; both uppercase and lowercase letters work;
+Use `W`, `A`, `S`, `D` to move (uppercase or lowercase). `I`, `J`, `K`, `L` interact in the direction they indicate: up, left, down, right. The effect depends on the selected mode:
 
-The controls for executing actions are:
-- `I`, `J`, `K`, `L`: interact with the world; both uppercase and lowercase letters work;
+- `c`: collect items from a chest;
+- `b`: fire bullets;
+- `e` or `q` lowercase: dump inventory into a chest;
+- `m` or `*`: place a mine.
 
-The controls for switching modes are:
-- `c`: switch to the ***collect*** mode; both uppercase and lowercase letters work;
-- `b`: switch to the *shoot **bullet*** mode; both uppercase and lowercase letters work;
-- `m`: switch to the *build **mine*** mode; both uppercase and lowercase letters work;
-- `e`: switch to the *dump **chest*** mode; both uppercase and lowercase letters work; lowercase `q` works too;
-
-The controls for game actions are:
-- `Q`: quit the game; only uppercase letter works;
-- `p`: pause the game and force reprint of the screen; both uppercase and lowercase letters work; `.` works too;
-- `+`, `-`: speed up/down the game by a factor of 4; both `+` and `-` work;
+Mode keys are case-insensitive except `q`: lowercase `q` selects dump chest mode, while uppercase `Q` quits; yes, I know, backwards compatibility.
