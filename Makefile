@@ -13,7 +13,7 @@ endif
 
 CXX = g++
 # -Weverything -Wno-c++98-compat -Wno-old-style-cast could be added
-CXXFLAGS = -std=c++17 -Wpedantic -Wall -Wextra -Wno-narrowing -g
+CXXFLAGS = -std=c++17 -Wpedantic -Wall -Wextra -g
 DEPFLAGS = -MMD -MP
 
 # Set USE_LOCAL_SISTA=1 to compile Sista from vendored sources in include/sista.

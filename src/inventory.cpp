@@ -2,6 +2,9 @@
 #include <algorithm>
 
 void Inventory::operator+=(const Inventory& other) {
+    /** \warning Inventory values are stored as short, but
+     *           additions are not checked for overflow.
+     */
     clay += other.clay;
     bullets += other.bullets;
     meat += other.meat;

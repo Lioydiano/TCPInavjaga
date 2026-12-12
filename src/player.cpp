@@ -7,9 +7,9 @@
 #include <memory>
 
 Inventory INITIAL_INVENTORY {
-    INITIAL_CLAY,
-    INITIAL_BULLETS,
-    INITIAL_MEAT
+    static_cast<short>(INITIAL_CLAY),
+    static_cast<short>(INITIAL_BULLETS),
+    static_cast<short>(INITIAL_MEAT)
 };
 
 Player::Player(sista::Coordinates coordinates) : Entity('$', coordinates, playerStyle, Type::PLAYER), mode(Player::Mode::COLLECT), inventory(INITIAL_INVENTORY) {}
