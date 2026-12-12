@@ -1,6 +1,7 @@
 #include "entity.hpp"
 #include <random>
 #include <memory>
+#include <stdint.h>
 #pragma once
 
 class Wall : public Entity {
@@ -9,9 +10,9 @@ public:
     static std::vector<std::shared_ptr<Wall>> walls;
     static std::vector<std::shared_ptr<Wall>>* entities;
     static std::bernoulli_distribution wearing;
-    short int strength;
+    int16_t strength;
 
-    Wall(sista::Coordinates, short int);
+    Wall(sista::Coordinates, int16_t);
     void remove() override;
 
     bool takeHit();

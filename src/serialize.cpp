@@ -278,7 +278,7 @@ template <> std::shared_ptr<Wall> deserialize(const std::string& entity) {
     std::istringstream is(entity);
     std::string coordinates;
     std::getline(is, coordinates, ':');
-    short int strength;
+    int16_t strength;
     is >> strength;
     std::shared_ptr<Wall> wall = std::make_shared<Wall>(
         deserializeCoordinates(coordinates), strength

@@ -6,7 +6,7 @@
 extern std::map<int, std::vector<int>> breaches; // Central breaches, "holes"
 extern std::shared_ptr<sista::SwappableField> field;
 
-Wall::Wall(sista::Coordinates coordinates, short int strength) :
+Wall::Wall(sista::Coordinates coordinates, int16_t strength) :
     Entity('#', coordinates, wallStyle, Type::WALL), strength(strength) {
     // ownership moved to creator via std::shared_ptr; do not push here
 }

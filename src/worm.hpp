@@ -2,6 +2,7 @@
 #include "entity.hpp"
 #include <random>
 #include <memory>
+#include <stdint.h>
 #pragma once
 
 class Worm; // Forward implicit declaration
@@ -36,7 +37,7 @@ public:
     static Direction options[2];
     std::vector<std::shared_ptr<WormBody>> body;
     Direction direction;
-    short int hp;
+    int16_t hp;
     bool collided;
 
     Worm(sista::Coordinates);

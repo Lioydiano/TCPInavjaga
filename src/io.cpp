@@ -67,7 +67,7 @@ bool writeAll(int sockfd, const void* buffer, size_t size) {
 void disableNagle(int sockfd) {
     // https://www.unixguide.net/network/socketfaq/2.16.shtml
     int flag = 1;
-    int rc = setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(int));
+    int rc = setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag));
     if (rc < 0) {
         std::unique_lock lock(stderrMutex);
         std::cerr << "Setting the TCP_NODELAY to disable Nagle's algorithm failed" << std::endl;
@@ -519,7 +519,7 @@ std::map<std::string, std::variant<int, float>> InavjagaGSPIO::recvConstants() {
         insertionIndex = 0;
         do {
             errno = 0;
-            if (int rc = recv(this->socketfd, &current, 1, 0); rc < 0) {
+        if (ssize_t rc = recv(this->socketfd, &current, 1, 0); rc < 0) {
                 std::cerr << "Receiving failed with error " << rc << " (" << errno << ")" << std::endl;
                 throw std::runtime_error("Error receiving constants from the server");
             }
@@ -536,7 +536,7 @@ std::map<std::string, std::variant<int, float>> InavjagaGSPIO::recvConstants() {
         insertionIndex = 0;
         do {
             errno = 0;
-            if (int rc = recv(this->socketfd, &current, 1, 0); rc < 0) {
+            if (ssize_t rc = recv(this->socketfd, &current, 1, 0); rc < 0) {
                 std::cerr << "Receiving failed with error " << rc << " (" << errno << ")" << std::endl;
                 throw std::runtime_error("Error receiving constants from the server");
             }
@@ -592,7 +592,7 @@ bool ServerInavjagaGSPIO::recvReady(int timeout) {
     }
     if (pollFd.revents & POLLIN) {
         errno = 0;
-        if (int rc = recv(socketfd, inputBuffer, (size_t)2, 0); rc < 0) {
+        if (ssize_t rc = recv(socketfd, inputBuffer, 2, 0); rc < 0) {
             std::cerr << "Receiving failed with error " << rc << " (" << errno << ")" << std::endl;
             return false;
         }
@@ -634,7 +634,7 @@ bool InavjagaGSPIO::recvBool(int timeout) const {
     }
     if (pollFd.revents & POLLIN) {
         errno = 0;
-        if (int rc = recv(socketfd, inputBuffer, (size_t)2, 0); rc < 0) {
+        if (ssize_t rc = recv(socketfd, inputBuffer, 2, 0); rc < 0) {
             std::cerr << "Receiving failed with error " << rc << " (" << errno << ")" << std::endl;
         }
         #if DEBUG
@@ -703,7 +703,7 @@ void InavjagaGSPIO::sendSyncData(const std::string& message) {
     std::unique_lock lock(syncMutex);
     if (disconnected.load()) return;
     size_t length = message.length();
-    int32_t convertedLength = htonl(length);
+    uint32_t convertedLength = htonl(static_cast<uint32_t>(length));
     /// \note Always remember that || works in C/C++ much like && in Bash
     if (!writeAll(this->syncsocketfd, &convertedLength, sizeof(convertedLength)) ||
         !writeAll(this->syncsocketfd, message.c_str(), message.length())) {
@@ -727,7 +727,7 @@ std::string InavjagaGSPIO::recvSyncData(int timeout) {
     }
     std::string received;
     if (pollFd_.revents & POLLIN) {
-        int32_t convertedSize;
+        uint32_t convertedSize;
         if (int rc = read(syncsocketfd, &convertedSize, sizeof(convertedSize)); rc <= 0) {
             if (rc == 0) return "";
             std::unique_lock lock(stderrMutex);
@@ -764,7 +764,7 @@ std::string InavjagaGSPIO::recvSyncData(int timeout) {
                     std::cerr << "Time to read " << size << " characters from the server." << std::endl;
                 }
                 #endif
-                int rc = recv(syncsocketfd, buffer.data() + received.size(), size, 0);
+                ssize_t rc = recv(syncsocketfd, buffer.data() + received.size(), size, 0);
                 if (rc < 0) {
                     std::unique_lock lock(stderrMutex);
                     std::cerr << "Receiving message failed with error " << rc
@@ -809,7 +809,7 @@ bool ServerInavjagaGSPIO::offerCoordinates(const sista::Coordinates& coordinates
 
 sista::Coordinates ClientInavjagaGSPIO::recvCoordinates() const {
     char buffer[10] = {0};
-    int rc = recv(socketfd, &buffer, 10, MSG_WAITALL);
+    ssize_t rc = recv(socketfd, &buffer, 10, MSG_WAITALL);
     if (rc < 0) {
         std::cerr << "Failed to receive coordinates from the server" << std::endl;
         throw std::runtime_error("Failed to receive coordinates from the server");

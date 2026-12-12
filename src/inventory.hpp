@@ -1,9 +1,11 @@
 #pragma once
 
+#include <stdint.h>
+
 struct Inventory {
-    short clay;
-    short bullets;
-    short meat;
+    int16_t clay;
+    int16_t bullets;
+    int16_t meat;
 
     void operator+=(const Inventory&);
     void operator-=(const Inventory&);

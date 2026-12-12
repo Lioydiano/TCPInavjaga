@@ -3,13 +3,14 @@
 #include "entity.hpp"
 #include "inventory.hpp"
 #include <unordered_map>
+#include <stdint.h>
 #pragma once
 
 extern Inventory INITIAL_INVENTORY;
 extern std::unordered_map<Direction, sista::Coordinates> directionMap;
 extern std::shared_ptr<sista::SwappableField> field;
 
-typedef unsigned short player_id_t;
+typedef uint16_t player_id_t;
 
 class Player : public Entity {
 public:

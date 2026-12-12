@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 #define VERSION "0.4.0"
 #define DATE "2026-12-12"
 #define AUTHOR "FLAK-ZOSO"
@@ -98,9 +100,9 @@ inline int LOOT_ARCHER_MEAT;
 inline int LOOT_WORM_HEAD_CLAY;
 inline int LOOT_WORM_HEAD_BULLETS;
 inline int LOOT_WORM_HEAD_MEAT;
-inline short COST_OF_MINE_CLAY;
-inline short COST_OF_MINE_BULLETS;
-inline short COST_OF_MINE_MEAT;
+inline int16_t COST_OF_MINE_CLAY;
+inline int16_t COST_OF_MINE_BULLETS;
+inline int16_t COST_OF_MINE_MEAT;
 inline int MEAT_DURATION_PERIOD;
 inline unsigned short SPAWN_COORDINATES_Y;
 inline unsigned short SPAWN_COORDINATES_X;
