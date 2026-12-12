@@ -1,7 +1,7 @@
 #pragma once
 
-#define VERSION "1.1.0"
-#define DATE "2026-04-29"
+#define VERSION "0.4.0"
+#define DATE "2026-12-12"
 #define AUTHOR "FLAK-ZOSO"
 
 #ifndef SERVER
