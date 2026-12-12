@@ -237,9 +237,9 @@ void Worm::die() {
     {
         auto c = std::make_shared<Chest>(
             drop, Inventory{
-                LOOT_WORM_HEAD_CLAY,
-                LOOT_WORM_HEAD_BULLETS,
-                LOOT_WORM_HEAD_MEAT
+                static_cast<short>(LOOT_WORM_HEAD_CLAY),
+                static_cast<short>(LOOT_WORM_HEAD_BULLETS),
+                static_cast<short>(LOOT_WORM_HEAD_MEAT)
             }
         );
         Chest::chests.push_back(c);

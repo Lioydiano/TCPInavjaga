@@ -254,7 +254,11 @@ void Archer::die() {
     field->erasePawn(this);
     Entity::removeOwner(Archer::archers, this);
     {
-        auto c = std::make_shared<Chest>(coordinates, Inventory{LOOT_ARCHER_CLAY, LOOT_ARCHER_BULLETS, LOOT_ARCHER_MEAT});
+        auto c = std::make_shared<Chest>(coordinates, Inventory{
+            static_cast<short>(LOOT_ARCHER_CLAY),
+            static_cast<short>(LOOT_ARCHER_BULLETS),
+            static_cast<short>(LOOT_ARCHER_MEAT)
+        });
         Chest::chests.push_back(c);
         field->addPrintPawn(c);
     }

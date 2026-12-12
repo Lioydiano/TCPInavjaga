@@ -1251,8 +1251,14 @@ void generateTunnels() {
                 sista::Coordinates belowPortalCoordinates;
                 do {
                     portalCoordinate = distr(rng);
-                    abovePortalCoordinates = {row + TUNNEL_UNIT * 2, portalCoordinate};
-                    belowPortalCoordinates = {row + TUNNEL_UNIT * 3 - 1, portalCoordinate};
+                    abovePortalCoordinates = {
+                        static_cast<unsigned short>(row + TUNNEL_UNIT * 2),
+                        static_cast<unsigned short>(portalCoordinate)
+                    };
+                    belowPortalCoordinates = {
+                        static_cast<unsigned short>(row + TUNNEL_UNIT * 3 - 1),
+                        static_cast<unsigned short>(portalCoordinate)
+                    };
                 } while (!field->isFree(abovePortalCoordinates) || !field->isFree(belowPortalCoordinates));
                 auto abovePortal = std::make_shared<Portal>(abovePortalCoordinates);
                 auto belowPortal = std::make_shared<Portal>(belowPortalCoordinates);
@@ -1307,9 +1313,12 @@ void generateTunnels() {
 void spawnInitialEnemies() {
     std::deque<sista::Coordinates> freeBaseCoordinates;
     for (int column = 0; column < WIDTH; column++) {
-        sista::Coordinates coords = {HEIGHT - 1, column};
+        sista::Coordinates coords = {
+            static_cast<unsigned short>(HEIGHT - 1),
+            static_cast<unsigned short>(column)
+        };
         if (field->isFree(coords)) {
-            freeBaseCoordinates.push_back({HEIGHT - 1, column});
+            freeBaseCoordinates.push_back(coords);
         }
     }
     std::shuffle(freeBaseCoordinates.begin(), freeBaseCoordinates.end(), rng);
@@ -1331,7 +1340,10 @@ void spawnInitialEnemies() {
 void spawnEnemies() {
     std::uniform_int_distribution<int> columnDistribution(0, WIDTH - 1);
     if (Archer::spawning(rng)) {
-        sista::Coordinates coords = {HEIGHT - 1, (unsigned short)columnDistribution(rng)};
+        sista::Coordinates coords = {
+            static_cast<unsigned short>(HEIGHT - 1),
+            static_cast<unsigned short>(columnDistribution(rng))
+        };
         if (field->isFree(coords)) {
             auto a = std::make_shared<Archer>(coords);
             Archer::archers.push_back(a);
@@ -1339,7 +1351,10 @@ void spawnEnemies() {
         }
     }
     if (Worm::spawning(rng)) {
-        sista::Coordinates coords = {HEIGHT - 1, (unsigned short)columnDistribution(rng)};
+        sista::Coordinates coords = {
+            static_cast<unsigned short>(HEIGHT - 1),
+            static_cast<unsigned short>(columnDistribution(rng))
+        };
         if (field->isFree(coords)) {
             auto w = std::make_shared<Worm>(coords, Direction::UP);
             Worm::worms.push_back(w);
@@ -1562,9 +1577,9 @@ void setConstantsToReceivedValues(const std::map<std::string, std::variant<int, 
     INITIAL_BULLETS = std::get<int>(constants.at("INITIAL_BULLETS"));
     INITIAL_MEAT = std::get<int>(constants.at("INITIAL_MEAT"));
     INITIAL_INVENTORY = {
-        INITIAL_CLAY,
-        INITIAL_BULLETS,
-        INITIAL_MEAT
+        static_cast<short>(INITIAL_CLAY),
+        static_cast<short>(INITIAL_BULLETS),
+        static_cast<short>(INITIAL_MEAT)
     };
     LOOT_ARCHER_CLAY = std::get<int>(constants.at("LOOT_ARCHER_CLAY"));
     LOOT_ARCHER_BULLETS = std::get<int>(constants.at("LOOT_ARCHER_BULLETS"));
@@ -1617,9 +1632,9 @@ void pickUpConstants() {
     INITIAL_BULLETS = cINITIAL_BULLETS;
     INITIAL_MEAT = cINITIAL_MEAT;
     INITIAL_INVENTORY = {
-        INITIAL_CLAY,
-        INITIAL_BULLETS,
-        INITIAL_MEAT
+        static_cast<short>(INITIAL_CLAY),
+        static_cast<short>(INITIAL_BULLETS),
+        static_cast<short>(INITIAL_MEAT)
     };
     LOOT_ARCHER_CLAY = cLOOT_ARCHER_CLAY;
     LOOT_ARCHER_BULLETS = cLOOT_ARCHER_BULLETS;
