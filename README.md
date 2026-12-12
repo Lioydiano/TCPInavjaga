@@ -104,19 +104,11 @@ The game features portals that can be used exclusively by the player to travel b
 
 ### Controls
 
-The controls for motion are:
-- `W`, `A`, `S`, `D`: move the character; both uppercase and lowercase letters work;
+Use `W`, `A`, `S`, `D` to move (uppercase or lowercase). `I`, `J`, `K`, `L` interact in the direction they indicate: up, left, down, right. The effect depends on the selected mode:
 
-The controls for executing actions are:
-- `I`, `J`, `K`, `L`: interact with the world; both uppercase and lowercase letters work;
+- `c`: collect items from a chest;
+- `b`: fire bullets;
+- `e` or `q` lowercase: dump inventory into a chest;
+- `m` or `*`: place a mine.
 
-The controls for switching modes are:
-- `c`: switch to the ***collect*** mode; both uppercase and lowercase letters work;
-- `b`: switch to the *shoot **bullet*** mode; both uppercase and lowercase letters work;
-- `m`: switch to the *build **mine*** mode; both uppercase and lowercase letters work;
-- `e`: switch to the *dump **chest*** mode; both uppercase and lowercase letters work; lowercase `q` works too;
-
-The controls for game actions are:
-- `Q`: quit the game; only uppercase letter works;
-- `p`: pause the game and force reprint of the screen; both uppercase and lowercase letters work; `.` works too;
-- `+`, `-`: speed up/down the game by a factor of 4; both `+` and `-` work;
+Mode keys are case-insensitive except `q`: lowercase `q` selects dump chest mode, while uppercase `Q` quits; yes, I know, backwards compatibility.
